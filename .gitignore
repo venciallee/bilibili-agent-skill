@@ -4,3 +4,7 @@
 *.out
 .DS_Store
 __pycache__/
+/_site/
+/web/bili.wasm
+/web/wasm_exec.js
+/web/samples/

@@ -3,9 +3,11 @@ package main
 import (
 	"flag"
 	"fmt"
+	"path/filepath"
 	"strings"
 
 	"github.com/venciallee/bilibili-agent-skill/internal/danmaku"
+	"github.com/venciallee/bilibili-agent-skill/internal/report"
 	"github.com/venciallee/bilibili-agent-skill/internal/retention"
 	"github.com/venciallee/bilibili-agent-skill/internal/transcript"
 )
@@ -15,6 +17,7 @@ func cmdRetention(args []string) error {
 	dur := fs.Float64("duration", 0, "视频时长（秒）；横轴是百分比时用来换算成秒")
 	tr := fs.String("transcript", "", "字幕文件：打印每个断崖处在说什么")
 	dm := fs.String("danmaku", "", "弹幕 XML：打印每个断崖前后观众在说什么")
+	htmlOut := fs.String("html", "", "生成单文件离线 HTML 可视化体检报告（路径，如 report.html）")
 	asJSON := fs.Bool("json", false, "输出 JSON")
 	pos, err := parse(fs, args)
 	if err != nil {
@@ -43,12 +46,29 @@ func cmdRetention(args []string) error {
 	said := map[int]string{}
 	heard := map[int]string{}
 	var dmItems []danmaku.Item
+	var dmRep *danmaku.Report
 	if *dm != "" {
 		f, err := danmaku.Load(*dm)
 		if err != nil {
 			return err
 		}
 		dmItems = f.Items
+		dr := danmaku.Analyze(f, danmaku.Options{Duration: c.Duration, Retained: c.At})
+		dmRep = &dr
+	}
+	if *htmlOut != "" {
+		if err := report.WriteFile(*htmlOut, report.Input{
+			Title:      filepath.Base(p),
+			Danmaku:    dmRep,
+			Retention:  &rep,
+			Curve:      c,
+			Transcript: cues,
+		}); err != nil {
+			return err
+		}
+		if !*asJSON {
+			fmt.Printf("  已生成离线 HTML 报告：%s\n", *htmlOut)
+		}
 	}
 	for i, cl := range rep.Cliffs {
 		if cl.AtSeconds == nil {

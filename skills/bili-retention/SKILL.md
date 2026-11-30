@@ -10,6 +10,7 @@ description: >-
 
 ```bash
 bili retention retention.csv --transcript transcript.srt --danmaku danmaku.xml
+bili retention retention.csv --transcript transcript.srt --danmaku danmaku.xml --html report.html
 bili retention retention.csv --duration 600       # 横轴是进度百分比时，给出时长
 ```
 

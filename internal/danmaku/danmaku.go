@@ -119,6 +119,11 @@ func Load(path string) (*File, error) {
 	if err != nil {
 		return nil, err
 	}
+	return Parse(raw)
+}
+
+// Parse parses Bilibili danmaku XML or JSON bytes.
+func Parse(raw []byte) (*File, error) {
 	trim := bytes.TrimSpace(bytes.TrimPrefix(raw, []byte("\xef\xbb\xbf")))
 	if len(trim) > 0 && trim[0] == '[' {
 		return parseJSON(trim)

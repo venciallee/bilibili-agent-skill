@@ -12,3 +12,8 @@ import _ "embed"
 //
 //go:embed skills/bili-script/hooks.json
 var HooksJSON []byte
+
+// SlopJSON is skills/bili-human/slop.json, the Chinese AI-slop lexicon.
+//
+//go:embed skills/bili-human/slop.json
+var SlopJSON []byte
