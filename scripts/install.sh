@@ -16,6 +16,7 @@
 set -eu
 
 REPO="${BILI_REPO:-venciallee/bilibili-agent-skill}"
+MIRROR="${BILI_MIRROR:-}"
 RELEASE_BASE="${BILI_RELEASE_BASE_URL:-https://github.com/${REPO}/releases}"
 ARCHIVE_BASE="${BILI_ARCHIVE_BASE_URL:-https://github.com/${REPO}/archive/refs}"
 INSTALL_DIR="${INSTALL_DIR:-$HOME/.local/bin}"
@@ -31,9 +32,10 @@ bili 一键安装脚本（无需安装 Go，自动下载预编译二进制并校
   install.sh [选项]
 
 选项:
-  --version <tag>       指定版本（如 v1.0.0），默认安装最新 Release
+  --version <tag>       指定版本（如 v1.1.0），默认安装最新 Release
   --dir <path>          二进制安装目录（默认 ~/.local/bin）
-  --skills              同时把 12 个 bili-* skill 装到 ~/.claude/skills
+  --mirror <prefix>     GitHub 下载镜像前缀（如 https://gh-proxy.com/），也可用环境变量 BILI_MIRROR
+  --skills              同时把 13 个 bili-* skill 装到 ~/.claude/skills
   --codex               搭配 --skills 使用，装到 ~/.codex/skills
   --skills-dir <path>   自定义 skill 安装目录（隐含 --skills）
   -h, --help            显示帮助
@@ -50,6 +52,11 @@ while [ "$#" -gt 0 ]; do
     --dir)
       [ "$#" -ge 2 ] || { echo "缺少 --dir 参数" >&2; exit 2; }
       INSTALL_DIR="$2"
+      shift 2
+      ;;
+    --mirror)
+      [ "$#" -ge 2 ] || { echo "缺少 --mirror 参数" >&2; exit 2; }
+      MIRROR="$2"
       shift 2
       ;;
     --skills)
@@ -78,6 +85,17 @@ while [ "$#" -gt 0 ]; do
       ;;
   esac
 done
+
+apply_mirror() {
+  if [ -z "$MIRROR" ]; then
+    printf '%s' "$1"
+    return
+  fi
+  case "$MIRROR" in
+    */) printf '%s%s' "$MIRROR" "$1" ;;
+    *)  printf '%s/%s' "$MIRROR" "$1" ;;
+  esac
+}
 
 need_cmd() {
   if ! command -v "$1" >/dev/null 2>&1; then
@@ -131,11 +149,12 @@ resolve_version() {
   fi
 
   # Follow /releases/latest redirect instead of calling the rate-limited REST API.
-  final_url="$(curl -fsSL -o /dev/null -w '%{url_effective}' "${RELEASE_BASE}/latest" 2>/dev/null || true)"
+  latest_url="$(apply_mirror "${RELEASE_BASE}/latest")"
+  final_url="$(curl -fsSL -o /dev/null -w '%{url_effective}' "$latest_url" 2>/dev/null || true)"
   tag="$(printf '%s' "$final_url" | sed -n 's|.*/tag/\([^/?#]*\).*|\1|p')"
   if [ -z "$tag" ]; then
     echo "错误: 暂时没有找到已发布的预编译 Release（${RELEASE_BASE}/latest）。" >&2
-    echo "如果本机已安装 Go 1.22+，可以先用源码安装：" >&2
+    echo "如果国内网络访问 GitHub 超时，可加 --mirror <镜像前缀> 或设置 BILI_MIRROR；有 Go 1.22+ 也可用：" >&2
     echo "  go install github.com/${REPO}/cmd/bili@latest" >&2
     exit 1
   fi
@@ -147,8 +166,8 @@ ARCH="$(detect_arch)"
 TAG="$(resolve_version)"
 VER="${TAG#v}"
 ARCHIVE="bili_${VER}_${OS}_${ARCH}.tar.gz"
-DOWNLOAD_URL="${RELEASE_BASE}/download/${TAG}/${ARCHIVE}"
-CHECKSUM_URL="${RELEASE_BASE}/download/${TAG}/checksums.txt"
+DOWNLOAD_URL="$(apply_mirror "${RELEASE_BASE}/download/${TAG}/${ARCHIVE}")"
+CHECKSUM_URL="$(apply_mirror "${RELEASE_BASE}/download/${TAG}/checksums.txt")"
 
 TMPDIR="$(mktemp -d)"
 cleanup() { rm -rf "$TMPDIR"; }
@@ -180,17 +199,19 @@ echo "已安装到 ${INSTALL_DIR}/bili（$("${INSTALL_DIR}/bili" version)）"
 
 if [ "$INSTALL_SKILLS" -eq 1 ]; then
   target_skills="${SKILLS_DIR:-$HOME/.claude/skills}"
-  echo "正在下载并安装 12 个 bili-* skill 到 ${target_skills}..."
+  echo "正在下载并安装 13 个 bili-* skill 到 ${target_skills}..."
   src_archive="${TMPDIR}/repo.tar.gz"
-  if ! curl -fsSL "${ARCHIVE_BASE}/tags/${TAG}.tar.gz" -o "$src_archive" 2>/dev/null; then
-    curl -fsSL "${ARCHIVE_BASE}/heads/main.tar.gz" -o "$src_archive"
+  tag_src_url="$(apply_mirror "${ARCHIVE_BASE}/tags/${TAG}.tar.gz")"
+  main_src_url="$(apply_mirror "${ARCHIVE_BASE}/heads/main.tar.gz")"
+  if ! curl -fsSL "$tag_src_url" -o "$src_archive" 2>/dev/null; then
+    curl -fsSL "$main_src_url" -o "$src_archive"
   fi
   mkdir -p "${TMPDIR}/src"
   tar -xzf "$src_archive" -C "${TMPDIR}/src"
   repo_dir="$(find "${TMPDIR}/src" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
   mkdir -p "$target_skills"
   cp -R "${repo_dir}"/skills/bili-* "$target_skills/"
-  echo "已安装 12 个 skill 到 ${target_skills}"
+  echo "已安装 13 个 skill 到 ${target_skills}"
 fi
 
 case ":${PATH}:" in

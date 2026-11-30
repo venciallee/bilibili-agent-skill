@@ -4,9 +4,11 @@ import (
 	"flag"
 	"fmt"
 	"math"
+	"path/filepath"
 	"strings"
 
 	"github.com/venciallee/bilibili-agent-skill/internal/danmaku"
+	"github.com/venciallee/bilibili-agent-skill/internal/report"
 	"github.com/venciallee/bilibili-agent-skill/internal/retention"
 	"github.com/venciallee/bilibili-agent-skill/internal/transcript"
 )
@@ -17,6 +19,7 @@ func cmdDanmaku(args []string) error {
 	bucket := fs.Float64("bucket", 0, "分桶秒数，默认按时长自动选")
 	tr := fs.String("transcript", "", "字幕文件：打印每个信号处在说什么")
 	ret := fs.String("retention", "", "留存曲线 CSV：按留下来的观众数归一化弹幕密度")
+	htmlOut := fs.String("html", "", "生成单文件离线 HTML 可视化体检报告（路径，如 report.html）")
 	asJSON := fs.Bool("json", false, "输出 JSON")
 	pos, err := parse(fs, args)
 	if err != nil {
@@ -43,6 +46,8 @@ func cmdDanmaku(args []string) error {
 	if o.Duration == 0 && len(cues) > 0 {
 		o.Duration = transcript.Duration(cues)
 	}
+	var retCurve *retention.Curve
+	var retRep *retention.Report
 	if *ret != "" {
 		c, err := retention.LoadCSV(*ret)
 		if err != nil {
@@ -50,8 +55,25 @@ func cmdDanmaku(args []string) error {
 		}
 		c.Duration = o.Duration
 		o.Retained = c.At
+		retCurve = c
+		rr := retention.Analyze(c)
+		retRep = &rr
 	}
 	rep := danmaku.Analyze(f, o)
+	if *htmlOut != "" {
+		if err := report.WriteFile(*htmlOut, report.Input{
+			Title:      filepath.Base(p),
+			Danmaku:    &rep,
+			Retention:  retRep,
+			Curve:      retCurve,
+			Transcript: cues,
+		}); err != nil {
+			return err
+		}
+		if !*asJSON {
+			fmt.Printf("  已生成离线 HTML 报告：%s\n", *htmlOut)
+		}
+	}
 	say := func(t float64) string {
 		if len(cues) == 0 {
 			return ""

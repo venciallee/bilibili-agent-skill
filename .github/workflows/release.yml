@@ -71,7 +71,13 @@ jobs:
             rm -rf "$stage"
           done
 
-          (cd dist && sha256sum bili_*.tar.gz bili_*.zip > checksums.txt)
+          # Also bundle a ready-to-upload ZIP of all skills for Claude Web / Desktop users
+          skills_stage="$(mktemp -d)"
+          cp -R skills templates README.md LICENSE NOTICE.md "${skills_stage}/"
+          (cd "$skills_stage" && zip -q -r "${GITHUB_WORKSPACE}/dist/bilibili-agent-skills.zip" skills templates README.md LICENSE NOTICE.md)
+          rm -rf "$skills_stage"
+
+          (cd dist && sha256sum bili_*.tar.gz bili_*.zip bilibili-agent-skills.zip > checksums.txt)
           ls -lh dist/
           cat dist/checksums.txt
 
@@ -82,9 +88,9 @@ jobs:
         run: |
           set -euo pipefail
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/bili_*.tar.gz dist/bili_*.zip dist/checksums.txt --clobber
+            gh release upload "$TAG" dist/bili_*.tar.gz dist/bili_*.zip dist/bilibili-agent-skills.zip dist/checksums.txt --clobber
           else
-            gh release create "$TAG" dist/bili_*.tar.gz dist/bili_*.zip dist/checksums.txt \
+            gh release create "$TAG" dist/bili_*.tar.gz dist/bili_*.zip dist/bilibili-agent-skills.zip dist/checksums.txt \
               --title "$TAG" \
               --generate-notes
           fi

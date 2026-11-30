@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>B站 Agent Skill · 浏览器本地试用工作台（WebAssembly）</title>
+  <meta name="description" content="零安装本地试用 bili 工具箱：弹幕空降/疑惑/高能分析、留存曲线交叉诊断、中文口播开头打分与去 AI 味、标题封面双列折叠预览、字幕粗剪 EDL/Markers 导出与爆款倍数排名。">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">bili</span>
+        <div>
+          <h1 class="brand-title">B站 Agent Skill 工作台</h1>
+          <p class="brand-sub">纯浏览器 WebAssembly 本地运行 · 文件绝不上传 · 免登录不碰 Cookie</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span id="wasm-status" class="status-text">正在加载本地引擎…</span>
+        <a class="btn btn-ghost" href="https://github.com/venciallee/bilibili-agent-skill" target="_blank" rel="noreferrer">GitHub 仓库</a>
+        <a class="btn btn-primary" href="https://github.com/venciallee/bilibili-agent-skill#安装" target="_blank" rel="noreferrer">安装 13 个 Skill</a>
+      </div>
+    </div>
+  </header>
+
+  <nav class="tabbar" aria-label="功能切换">
+    <div class="tabbar-inner" role="tablist">
+      <button class="tab active" role="tab" aria-selected="true" data-tab="danmaku">弹幕 &amp; 留存</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="hook">开头钩子</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="human">口播去 AI 味</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="title">标题 + 封面</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="cut">粗剪 &amp; 章节</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="viral">爆款倍数</button>
+    </div>
+  </nav>
+
+  <main class="container">
+    <!-- 1. Danmaku & Retention -->
+    <section id="panel-danmaku" class="panel active" role="tabpanel">
+      <div class="split">
+        <aside class="sidebar">
+          <div class="card">
+            <div class="card-head">
+              <h2>拖入本地文件</h2>
+              <button id="btn-demo-dm" class="btn btn-sm btn-soft" type="button">加载合成样例</button>
+            </div>
+            <p class="hint">全部在你的浏览器内存里解析。没文件时点右上角「加载合成样例」直接看效果。</p>
+
+            <label class="dropzone" for="file-dm">
+              <input id="file-dm" type="file" accept=".xml,.json">
+              <span class="dz-title">弹幕文件（danmaku.xml / JSON）</span>
+              <span id="name-dm" class="dz-meta">点击选择或拖入 · yt-dlp --write-subs --sub-langs danmaku</span>
+            </label>
+
+            <label class="dropzone" for="file-tr">
+              <input id="file-tr" type="file" accept=".srt,.vtt,.json">
+              <span class="dz-title">字幕文件（可选：SRT / VTT / BCC）</span>
+              <span id="name-tr" class="dz-meta">加上后可对照每个信号处你在说什么</span>
+            </label>
+
+            <label class="dropzone" for="file-ret">
+              <input id="file-ret" type="file" accept=".csv,.txt">
+              <span class="dz-title">留存曲线（可选：retention.csv）</span>
+              <span id="name-ret" class="dz-meta">加上后按留下来的观众数归一化弹幕密度</span>
+            </label>
+
+            <div class="row-actions">
+              <button id="btn-run-dm" class="btn btn-primary full" type="button">开始分析</button>
+              <button id="btn-dl-html" class="btn btn-ghost full" type="button" disabled>导出离线 HTML 体检报告</button>
+            </div>
+          </div>
+        </aside>
+
+        <div class="stage" id="out-danmaku">
+          <div class="empty-state">
+            <h3>把弹幕 XML 或留存 CSV 拖到左侧，3 秒出体检图</h3>
+            <p>找出观众在哪一秒叫别人“空降”跳过、在哪一段密集刷问号和没懂、哪一段笑点最高适合切竖屏。</p>
+            <button id="btn-demo-dm-2" class="btn btn-primary" type="button">先用合成样例体验一下</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Hook Scorer -->
+    <section id="panel-hook" class="panel" role="tabpanel">
+      <div class="split">
+        <aside class="sidebar">
+          <div class="card">
+            <div class="card-head">
+              <h2>候选开头（每行一句）</h2>
+              <button id="btn-demo-hook" class="btn btn-sm btn-soft" type="button">填入正反例</button>
+            </div>
+            <p class="hint">按 5 项属性（具体 / 对话 / 代价 / 悬念 / 长度）加权打分，同时查 B站开场三条红线。</p>
+            <textarea id="input-hook" rows="7" placeholder="每行写一句备选开头，按 Ctrl/⌘+Enter 或点下方按钮打分排序…"></textarea>
+            <button id="btn-run-hook" class="btn btn-primary full" type="button">打分并排序</button>
+            <details class="accordion">
+              <summary>查看 21 个中文钩子公式</summary>
+              <div id="formula-list" class="formula-list"></div>
+            </details>
+          </div>
+        </aside>
+        <div class="stage" id="out-hook">
+          <div class="empty-state">
+            <h3>开机录之前，先把前 15 秒测一遍</h3>
+            <p>一次写 3–5 句备选开头贴到左侧，系统自动抓出“大家好我是 / 开头求三连 / 话不多说”红线并按分排序。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Humanizer -->
+    <section id="panel-human" class="panel" role="tabpanel">
+      <div class="split">
+        <aside class="sidebar">
+          <div class="card">
+            <div class="card-head">
+              <h2>粘贴口播稿</h2>
+              <button id="btn-demo-human" class="btn btn-sm btn-soft" type="button">填入 AI 腔样例</button>
+            </div>
+            <p class="hint">检测隐形字符、Markdown 残留、书面套话、翻译腔、空洞黑话、超过 35 字不换气长句与排比模板。</p>
+            <textarea id="input-human" rows="10" placeholder="粘贴准备对着镜头念的口播文案…"></textarea>
+            <div class="row-actions">
+              <button id="btn-run-human" class="btn btn-primary full" type="button">体检 AI 味</button>
+              <button id="btn-clean-human" class="btn btn-ghost full" type="button">一键清理隐形字符与 Markdown</button>
+            </div>
+          </div>
+        </aside>
+        <div class="stage" id="out-human">
+          <div class="empty-state">
+            <h3>把“念不出口”的 AI 翻译腔挑出来</h3>
+            <p>保留你的真实数字和结论，逐行标出书面连接词、黑话与过长单句，给出大白话替代建议。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Title + Cover -->
+    <section id="panel-title" class="panel" role="tabpanel">
+      <div class="split">
+        <aside class="sidebar">
+          <div class="card">
+            <div class="card-head">
+              <h2>标题与封面大字</h2>
+              <button id="btn-demo-title" class="btn btn-sm btn-soft" type="button">填入样例</button>
+            </div>
+            <p class="hint">把标题和封面当成同一个点击单元检查：80 字上限、手机双列约 24 字宽折叠、封面复述标题与广告法绝对化词。</p>
+            <label class="field-label" for="input-title">视频标题</label>
+            <input id="input-title" type="text" placeholder="例如：用 Go 写了个 B站弹幕工具，3 秒抓出观众空降点">
+            <label class="field-label" for="input-cover">封面大字（可选，建议两行约 12 字以内）</label>
+            <input id="input-cover" type="text" placeholder="例如：别再盲剪开头">
+            <button id="btn-run-title" class="btn btn-primary full" type="button">联检并预览卡片</button>
+          </div>
+        </aside>
+        <div class="stage" id="out-title">
+          <div class="empty-state">
+            <h3>实时模拟手机首页双列卡片 + 4:3 / 16:9 安全区</h3>
+            <p>在左侧输入标题和封面大字，右侧即时看到折叠截断位置与安全区裁切线。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Cut & Chapters -->
+    <section id="panel-cut" class="panel" role="tabpanel">
+      <div class="split">
+        <aside class="sidebar">
+          <div class="card">
+            <div class="card-head">
+              <h2>字幕粗剪与章节</h2>
+              <button id="btn-demo-cut" class="btn btn-sm btn-soft" type="button">加载合成字幕</button>
+            </div>
+            <label class="dropzone" for="file-cut">
+              <input id="file-cut" type="file" accept=".srt,.vtt,.json">
+              <span class="dz-title">字幕文件（SRT / VTT / Whisper / BCC）</span>
+              <span id="name-cut" class="dz-meta">剪映 / 必剪导出 SRT 即可</span>
+            </label>
+            <div class="field-grid">
+              <div>
+                <label class="field-label" for="input-floor">停顿阈值（秒）</label>
+                <input id="input-floor" type="number" step="0.05" min="0.2" max="3" value="0.45">
+              </div>
+              <div>
+                <label class="field-label" for="input-fps">导出帧率（FPS）</label>
+                <input id="input-fps" type="number" step="1" min="24" max="60" value="30">
+              </div>
+              <div>
+                <label class="field-label" for="input-chapters">章节目标段数</label>
+                <input id="input-chapters" type="number" step="1" min="2" max="10" value="6">
+              </div>
+            </div>
+            <div class="row-actions">
+              <button id="btn-run-cut" class="btn btn-primary full" type="button">生成粗剪表与章节</button>
+              <button id="btn-dl-edl" class="btn btn-ghost full" type="button" disabled>下载 CMX 3600 (.edl)</button>
+              <button id="btn-dl-markers" class="btn btn-ghost full" type="button" disabled>下载 PR / 达芬奇标记 (.csv)</button>
+            </div>
+          </div>
+        </aside>
+        <div class="stage" id="out-cut">
+          <div class="empty-state">
+            <h3>把字幕变成粗剪决策表与 B站分段章节</h3>
+            <p>自动找出超长停顿、纯口癖句与重说废稿，一键导出剪辑软件可导入的 EDL / Markers CSV，同时按 B站规则校验分段章节。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. Viral -->
+    <section id="panel-viral" class="panel" role="tabpanel">
+      <div class="split">
+        <aside class="sidebar">
+          <div class="card">
+            <div class="card-head">
+              <h2>同领域爆款数据</h2>
+              <button id="btn-demo-viral" class="btn btn-sm btn-soft" type="button">加载合成样例</button>
+            </div>
+            <p class="hint">按超出 UP 主自身播放中位数的倍数排名，并判断它赢在收藏、投币、讨论还是点赞。</p>
+            <label class="dropzone" for="file-viral">
+              <input id="file-viral" type="file" accept=".json,.jsonl">
+              <span class="dz-title">视频列表（JSON / yt-dlp JSONL）</span>
+              <span id="name-viral" class="dz-meta">每个 UP 主至少 4 条视频</span>
+            </label>
+            <label class="field-label" for="input-min-mult">最低爆款倍数（如 1.5 / 2.0）</label>
+            <input id="input-min-mult" type="number" step="0.1" min="1.0" max="20" value="1.5">
+            <button id="btn-run-viral" class="btn btn-primary full" type="button">计算爆款倍数</button>
+          </div>
+        </aside>
+        <div class="stage" id="out-viral">
+          <div class="empty-state">
+            <h3>不看绝对播放量，看谁跑赢了自己</h3>
+            <p>自动跳过视频不足 4 条的样本，按收藏/投币/讨论/点赞率相对中位数倍数标记爆款类型。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <span>MIT 开源 · 全程浏览器 WebAssembly 本地运行 · 不登录、不上传文件、不调 B站接口</span>
+      <a href="https://github.com/venciallee/bilibili-agent-skill" target="_blank" rel="noreferrer">venciallee/bilibili-agent-skill</a>
+    </div>
+  </footer>
+
+  <script src="wasm_exec.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

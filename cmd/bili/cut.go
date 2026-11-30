@@ -3,6 +3,8 @@ package main
 import (
 	"flag"
 	"fmt"
+	"path/filepath"
+	"strings"
 
 	"github.com/venciallee/bilibili-agent-skill/internal/chapters"
 	"github.com/venciallee/bilibili-agent-skill/internal/cut"
@@ -14,7 +16,9 @@ var kindCN = map[string]string{"DEAD": "停顿", "FILLER": "口癖", "REPEAT": "
 func cmdCut(args []string) error {
 	fs := flag.NewFlagSet("cut", flag.ContinueOnError)
 	floor := fs.Float64("floor", 0.45, "保留的最长停顿（秒），更长的从中间剪掉")
-	asJSON := fs.Bool("json", false, "输出 JSON")
+	format := fs.String("format", "text", "输出格式：text / json / edl（CMX 3600）/ markers（PR·达芬奇标记 CSV）")
+	fps := fs.Float64("fps", 30, "EDL / Markers 导出帧率（如 24、25、30、60）")
+	asJSON := fs.Bool("json", false, "输出 JSON（等同于 --format json）")
 	pos, err := parse(fs, args)
 	if err != nil {
 		return err
@@ -32,8 +36,24 @@ func cmdCut(args []string) error {
 	}
 	rep := cut.Build(cues, *floor)
 	rep.Source = p
+	fmtMode := strings.ToLower(strings.TrimSpace(*format))
 	if *asJSON {
+		fmtMode = "json"
+	}
+	switch fmtMode {
+	case "json":
 		return emitJSON(rep)
+	case "edl":
+		base := strings.TrimSuffix(filepath.Base(p), filepath.Ext(p))
+		fmt.Print(cut.FormatEDL(rep, base, *fps))
+		return nil
+	case "markers", "csv":
+		fmt.Print(cut.FormatMarkersCSV(rep, *fps))
+		return nil
+	case "text", "":
+		// fall through to terminal summary
+	default:
+		return usageError{fmt.Sprintf("不支持的 --format %q（可选 text / json / edl / markers）", *format)}
 	}
 	fmt.Printf("\n  %s   %s，%d 行字幕，停顿阈值 %.2f 秒\n\n", p, transcript.Clock(rep.Duration), rep.Cues, rep.Floor)
 	for _, c := range rep.Cuts {

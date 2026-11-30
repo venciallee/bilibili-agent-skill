@@ -15,6 +15,7 @@
 package retention
 
 import (
+	"bytes"
 	"encoding/csv"
 	"fmt"
 	"io"
@@ -41,12 +42,16 @@ type Curve struct {
 // LoadCSV reads a curve. Rows that do not hold two numbers (a header, a
 // note) are skipped.
 func LoadCSV(path string) (*Curve, error) {
-	f, err := os.Open(path)
+	raw, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
-	r := csv.NewReader(f)
+	return ParseCSV(raw)
+}
+
+// ParseCSV parses a two-column retention CSV from bytes.
+func ParseCSV(raw []byte) (*Curve, error) {
+	r := csv.NewReader(bytes.NewReader(raw))
 	r.FieldsPerRecord = -1
 	r.LazyQuotes = true
 	c := &Curve{}

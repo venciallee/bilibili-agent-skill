@@ -9,8 +9,10 @@ description: >-
 从带时间码的字幕生成一份粗剪决策表。它打印要剪的地方，剪由你来剪。
 
 ```bash
-bili cut transcript.srt                    # srt / vtt / whisper json / B站 BCC 字幕 json
+bili cut transcript.srt                              # srt / vtt / whisper json / B站 BCC 字幕 json
 bili cut transcript.srt --floor 0.35 --json
+bili cut transcript.srt --format edl --fps 30 > rough.edl         # CMX 3600 EDL（PR / 达芬奇导入）
+bili cut transcript.srt --format markers --fps 30 > markers.csv   # 时间线标记 CSV（红=重说 黄=口癖 蓝=停顿）
 ```
 
 工具是这个仓库的 `bili` 命令（Go 写的，零依赖，只读本地文件，不登录、不调 B站接口）。没装的话，直接下载预编译二进制（无需装 Go）：
@@ -36,7 +38,7 @@ curl -fsSL https://raw.githubusercontent.com/venciallee/bilibili-agent-skill/mai
 
 不碰素材，对你的 B-roll 没有意见。报告里的“短了 40%”是**说话部分**短了 40%；视频里有长段无声演示的话，这个数就是错的，先对着素材核一遍再信底部的时长。
 
-剪映不能直接导入这份表。按时间码在时间线上剪；需要的话，把这份表整理成用户所用剪辑软件的逐步操作清单。
+用 Premiere Pro 或 DaVinci Resolve 的，可以直接导入 `--format edl`（粗剪时间线）或 `--format markers`（先打标记人工复核再删）。用剪映的不能直接导入 EDL，按时间码在时间线上剪；需要的话，把这份表整理成剪映的逐步操作清单。
 
 ## 闸门
 

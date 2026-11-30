@@ -18,6 +18,7 @@
 param(
   [string]$Version = $env:VERSION,
   [string]$InstallDir = $(if ($env:INSTALL_DIR) { $env:INSTALL_DIR } else { Join-Path $env:LOCALAPPDATA "bili" }),
+  [string]$Mirror = $env:BILI_MIRROR,
   [switch]$WithSkills,
   [string]$SkillsDir = $(if ($env:SKILLS_DIR) { $env:SKILLS_DIR } else { Join-Path $HOME ".claude\skills" })
 )
@@ -30,6 +31,12 @@ $ArchiveBase = if ($env:BILI_ARCHIVE_BASE_URL) { $env:BILI_ARCHIVE_BASE_URL } el
 
 if (-not $WithSkills -and $env:BILI_INSTALL_SKILLS -eq "1") {
   $WithSkills = $true
+}
+
+function Apply-Mirror([string]$Url) {
+  if (-not $Mirror) { return $Url }
+  $prefix = if ($Mirror.EndsWith("/")) { $Mirror } else { "$Mirror/" }
+  return "$prefix$Url"
 }
 
 function Get-Arch {
@@ -53,7 +60,7 @@ function Resolve-Version {
     return "v$Version"
   }
   try {
-    $req = [System.Net.HttpWebRequest]::Create("$ReleaseBase/latest")
+    $req = [System.Net.HttpWebRequest]::Create((Apply-Mirror "$ReleaseBase/latest"))
     $req.Method = "HEAD"
     $req.AllowAutoRedirect = $true
     $req.UserAgent = "bili-installer"
@@ -65,15 +72,15 @@ function Resolve-Version {
     }
   } catch { }
 
-  throw "暂时没有找到已发布的预编译 Release ($ReleaseBase/latest)。如果本机已安装 Go 1.22+，可以先运行：go install github.com/$Repo/cmd/bili@latest"
+  throw "暂时没有找到已发布的预编译 Release ($ReleaseBase/latest)。如国内网络受限可设置 `$env:BILI_MIRROR，或用 go install github.com/$Repo/cmd/bili@latest"
 }
 
 $Arch = Get-Arch
 $Tag = Resolve-Version
 $Ver = $Tag.TrimStart("v")
 $Archive = "bili_${Ver}_windows_${Arch}.zip"
-$DownloadUrl = "$ReleaseBase/download/$Tag/$Archive"
-$ChecksumUrl = "$ReleaseBase/download/$Tag/checksums.txt"
+$DownloadUrl = Apply-Mirror "$ReleaseBase/download/$Tag/$Archive"
+$ChecksumUrl = Apply-Mirror "$ReleaseBase/download/$Tag/checksums.txt"
 
 $TmpDir = Join-Path ([System.IO.Path]::GetTempPath()) ("bili-install-" + [System.Guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Path $TmpDir -Force | Out-Null
@@ -121,12 +128,12 @@ try {
   Write-Host "已安装到 $TargetExe（$verOut）"
 
   if ($WithSkills) {
-    Write-Host "正在下载并安装 12 个 bili-* skill 到 $SkillsDir..."
+    Write-Host "正在下载并安装 13 个 bili-* skill 到 $SkillsDir..."
     $SrcZip = Join-Path $TmpDir "repo.zip"
     try {
-      Invoke-WebRequest -Uri "$ArchiveBase/tags/$Tag.zip" -OutFile $SrcZip -UseBasicParsing
+      Invoke-WebRequest -Uri (Apply-Mirror "$ArchiveBase/tags/$Tag.zip") -OutFile $SrcZip -UseBasicParsing
     } catch {
-      Invoke-WebRequest -Uri "$ArchiveBase/heads/main.zip" -OutFile $SrcZip -UseBasicParsing
+      Invoke-WebRequest -Uri (Apply-Mirror "$ArchiveBase/heads/main.zip") -OutFile $SrcZip -UseBasicParsing
     }
     $SrcExtract = Join-Path $TmpDir "src"
     Expand-Archive -Path $SrcZip -DestinationPath $SrcExtract -Force
@@ -135,7 +142,7 @@ try {
     Get-ChildItem -Path (Join-Path $RepoRoot.FullName "skills") -Filter "bili-*" -Directory | ForEach-Object {
       Copy-Item -Path $_.FullName -Destination $SkillsDir -Recurse -Force
     }
-    Write-Host "已安装 12 个 skill 到 $SkillsDir"
+    Write-Host "已安装 13 个 skill 到 $SkillsDir"
   }
 
   Write-Host "可以直接运行：bili --help"

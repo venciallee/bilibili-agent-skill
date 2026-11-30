@@ -19,14 +19,15 @@ var version = "1.0.0"
 const usage = `bili - B站 UP 主工具箱（只读本地文件，不登录、不调 B站接口、不发布）
 
 用法:
-  bili hook      hooks.txt | --hook "一句话"         给开头 15 秒的钩子打分
-  bili title     titles.txt | --title "..." [--cover "封面字"]   标题 + 封面字联检
-  bili cut       transcript.srt [--floor 0.45]       字幕 → 粗剪决策表（停顿/口癖/重说）
-  bili chapters  transcript.srt [--target 6]         字幕 → 分段章节草稿（按 B站规则校验）
-  bili retention retention.csv [--transcript t.srt] [--danmaku dm.xml]   留存曲线找漏点
-  bili danmaku   danmaku.xml [--transcript t.srt] [--retention r.csv]   弹幕信号：高峰/疑惑/空降/纠错
-  bili viral     collected.json [--min 1.5]          按 UP 主自己的中位数找爆款，并判断赢在哪
-  bili formulas                                      列出 21 个钩子公式
+  bili hook      hooks.txt | --hook "一句话" [--eval samples.jsonl]   开头钩子打分 / 真实样本校准
+  bili human     script.txt | --text "文案" [--clean]                 中文口播去 AI 味体检与清理
+  bili title     titles.txt | --title "..." [--cover "封面字"]         标题 + 封面字联检
+  bili cut       transcript.srt [--floor 0.45] [--format edl|markers] 字幕 → 粗剪表 / EDL / 标记 CSV
+  bili chapters  transcript.srt [--target 6]                          字幕 → 分段章节草稿（按 B站规则校验）
+  bili retention retention.csv [--transcript t.srt] [--danmaku dm.xml] [--html out.html]   留存曲线找漏点
+  bili danmaku   danmaku.xml [--transcript t.srt] [--retention r.csv] [--html out.html]    弹幕五信号 + 离线报告
+  bili viral     collected.json [--min 1.5]                           按 UP 主中位数找爆款与互动类型
+  bili formulas                                                       列出 21 个钩子公式
   bili version
 
 每个子命令都支持 --json。字幕支持 SRT、WebVTT、whisper JSON 和 B站 BCC 字幕 JSON。
@@ -38,7 +39,7 @@ func main() {
 		os.Exit(2)
 	}
 	cmds := map[string]func([]string) error{
-		"hook": cmdHook, "title": cmdTitle, "cut": cmdCut, "chapters": cmdChapters,
+		"hook": cmdHook, "human": cmdHuman, "title": cmdTitle, "cut": cmdCut, "chapters": cmdChapters,
 		"retention": cmdRetention, "danmaku": cmdDanmaku, "viral": cmdViral, "formulas": cmdFormulas,
 	}
 	name, args := os.Args[1], os.Args[2:]

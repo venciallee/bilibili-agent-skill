@@ -10,6 +10,7 @@ description: >-
 
 ```bash
 bili danmaku danmaku.xml --transcript transcript.srt --retention retention.csv
+bili danmaku danmaku.xml --transcript transcript.srt --retention retention.csv --html report.html
 ```
 
 工具是这个仓库的 `bili` 命令（Go 写的，零依赖，只读本地文件，不登录、不调 B站接口）。没装的话，直接下载预编译二进制（无需装 Go）：

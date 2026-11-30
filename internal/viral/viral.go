@@ -122,6 +122,11 @@ func Load(path string) ([]Video, error) {
 	if err != nil {
 		return nil, err
 	}
+	return Parse(raw)
+}
+
+// Parse parses video records from JSON or JSON Lines bytes.
+func Parse(raw []byte) ([]Video, error) {
 	raw = bytes.TrimSpace(bytes.TrimPrefix(raw, []byte("\xef\xbb\xbf")))
 	var rows []map[string]any
 	if len(raw) > 0 && raw[0] == '[' {

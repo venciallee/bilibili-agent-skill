@@ -17,3 +17,7 @@ jobs:
       - run: go vet ./...
       - run: go test ./...
       - run: go build ./cmd/bili
+      - name: Verify WASM build
+        run: GOOS=js GOARCH=wasm go build -o /dev/null ./cmd/bili-wasm
+      - name: Verify install script syntax
+        run: sh -n scripts/install.sh
