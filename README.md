@@ -4,7 +4,7 @@
 [![Release](https://img.shields.io/github/v/release/venciallee/bilibili-agent-skill?label=bili)](https://github.com/venciallee/bilibili-agent-skill/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-十二个帮你运营 B站账号的 Claude skill，外加一个 Go 写的命令行工具箱 `bili`。免费，MIT，不用注册，不用 API key，不用连任何账号。
+帮你运营 B站账号的 12 个 Claude skill，外加一个 Go 写的命令行工具箱 `bili`。免费，MIT，不用注册，不用 API key，不用连任何账号。
 
 其中一个按 21 个钩子公式写口播稿，并且在你开机录之前先给开头打分。一个把标题和封面大字当成一组来检查，因为分开写，正是一半点击面积在说重复话的原因。一个读你的留存曲线，告诉你观众在哪一秒走的、走的时候你在说什么。一个读弹幕，找出观众在哪里笑了、懵了、叫别人“空降”跳过你的开头——这是 YouTube 没有、只有 B站才有的反馈。一个把字幕变成粗剪决策表。一个去找你这个领域真正跑出来的视频，按它超出自己 UP 主中位数多少倍来排，而不是按账号多大来排，并且告诉你它赢在收藏、投币还是讨论。
 
