@@ -8,13 +8,16 @@ description: >-
 
 从长视频里切出来的竖屏，不是“最精彩那段”的剪辑，而是**脱离原视频也能成立**的一段——这个集合小得多。
 
-工具是这个仓库的 `bili` 命令（Go 写的，零依赖，只读本地文件，不登录、不调 B站接口）。没装的话：
+工具是这个仓库的 `bili` 命令（Go 写的，零依赖，只读本地文件，不登录、不调 B站接口）。没装的话，直接下载预编译二进制（无需装 Go）：
 
 ```bash
-go install github.com/venciallee/bilibili-agent-skill/cmd/bili@latest
+# macOS / Linux
+curl -fsSL https://raw.githubusercontent.com/venciallee/bilibili-agent-skill/main/scripts/install.sh | sh
+# Windows (PowerShell): irm https://raw.githubusercontent.com/venciallee/bilibili-agent-skill/main/scripts/install.ps1 | iex
+# 或已有 Go 1.22+：go install github.com/venciallee/bilibili-agent-skill/cmd/bili@latest
 ```
 
-装不了 Go 时，按下面的规则手工检查，并在输出里写明“这次没有跑工具”。
+暂时装不了工具时，按下面的规则手工检查，并在输出里写明“这次没有跑工具”。
 
 ## 挑选
 

@@ -1,0 +1,90 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build and publish (e.g. v1.0.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+
+      - name: Verify
+        run: |
+          go vet ./...
+          go test ./...
+
+      - name: Build cross-platform archives
+        env:
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          VERSION="${TAG#v}"
+
+          targets=(
+            "darwin arm64"
+            "darwin amd64"
+            "linux amd64"
+            "linux arm64"
+            "windows amd64"
+            "windows arm64"
+          )
+
+          for target in "${targets[@]}"; do
+            read -r goos goarch <<< "$target"
+            stage="$(mktemp -d)"
+            bin="bili"
+            if [ "$goos" = "windows" ]; then
+              bin="bili.exe"
+            fi
+
+            CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" \
+              go build -trimpath -ldflags "-s -w -X main.version=${TAG}" \
+              -o "${stage}/${bin}" ./cmd/bili
+
+            cp README.md LICENSE NOTICE.md "${stage}/"
+
+            archive_base="bili_${VERSION}_${goos}_${goarch}"
+            if [ "$goos" = "windows" ]; then
+              (cd "$stage" && zip -q "${GITHUB_WORKSPACE}/dist/${archive_base}.zip" "${bin}" README.md LICENSE NOTICE.md)
+            else
+              tar -C "$stage" -czf "dist/${archive_base}.tar.gz" "${bin}" README.md LICENSE NOTICE.md
+            fi
+            rm -rf "$stage"
+          done
+
+          (cd dist && sha256sum bili_*.tar.gz bili_*.zip > checksums.txt)
+          ls -lh dist/
+          cat dist/checksums.txt
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/bili_*.tar.gz dist/bili_*.zip dist/checksums.txt --clobber
+          else
+            gh release create "$TAG" dist/bili_*.tar.gz dist/bili_*.zip dist/checksums.txt \
+              --title "$TAG" \
+              --generate-notes
+          fi
