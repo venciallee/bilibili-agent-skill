@@ -13,7 +13,8 @@ import (
 	"strings"
 )
 
-const version = "1.0.0"
+// version is overridden at release build time via -ldflags "-X main.version=...".
+var version = "1.0.0"
 
 const usage = `bili - B站 UP 主工具箱（只读本地文件，不登录、不调 B站接口、不发布）
 

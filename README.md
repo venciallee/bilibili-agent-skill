@@ -1,39 +1,69 @@
 # B站 Agent Skill
 
+[![CI](https://github.com/venciallee/bilibili-agent-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/venciallee/bilibili-agent-skill/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/venciallee/bilibili-agent-skill?label=bili)](https://github.com/venciallee/bilibili-agent-skill/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 十二个帮你运营 B站账号的 Claude skill，外加一个 Go 写的命令行工具箱 `bili`。免费，MIT，不用注册，不用 API key，不用连任何账号。
 
 其中一个按 21 个钩子公式写口播稿，并且在你开机录之前先给开头打分。一个把标题和封面大字当成一组来检查，因为分开写，正是一半点击面积在说重复话的原因。一个读你的留存曲线，告诉你观众在哪一秒走的、走的时候你在说什么。一个读弹幕，找出观众在哪里笑了、懵了、叫别人“空降”跳过你的开头——这是 YouTube 没有、只有 B站才有的反馈。一个把字幕变成粗剪决策表。一个去找你这个领域真正跑出来的视频，按它超出自己 UP 主中位数多少倍来排，而不是按账号多大来排，并且告诉你它赢在收藏、投币还是讨论。
 
 **什么都不会替你发布。** skill 只负责写，投稿由你来点。
 
-设计参考了 [Jakeschincariol/youtube-agent-skill](https://github.com/Jakeschincariol/youtube-agent-skill)，按 B站的规则、中文口播和弹幕文化重新做了一遍，工具用 Go 重写。区别见[下面](#和-youtube-版有什么不同)。
+设计参考了 [Jakeschincariol/youtube-agent-skill](https://github.com/Jakeschincariol/youtube-agent-skill)，按 B站的规则、中文口播和弹幕文化重新做了一遍，工具用 Go 重写。区别见[下面](#和-youtube-版有什么不同)，完整终端跑通效果见 [3 分钟实操演示](docs/demo.md)。
 
 ## 安装
 
-把这段贴给 Claude：
+### 方式一：直接贴给 Claude（最省事）
+
+把这段贴给 Claude Code：
 
 ```
 https://github.com/venciallee/bilibili-agent-skill
 
-安装这个 skill，然后确认 /bili-script 能用。
+帮我安装这个仓库里的 skill 和 bili 工具箱（用 scripts/install.sh 或 install.ps1 装预编译版），装完确认 /bili-script 和 bili version 能用。
 ```
 
-或者在 Claude Code 里自己装：
+### 方式二：一行命令安装（无需装 Go）
+
+从 [GitHub Releases](https://github.com/venciallee/bilibili-agent-skill/releases/latest) 自动下载对应平台的预编译单文件并校验 SHA256（支持 macOS Apple Silicon / Intel、Linux、Windows）：
 
 ```bash
-git clone https://github.com/venciallee/bilibili-agent-skill.git
-cp -r bilibili-agent-skill/skills/bili-* ~/.claude/skills/
-go install github.com/venciallee/bilibili-agent-skill/cmd/bili@latest   # 工具箱，需要 Go 1.22+
+# macOS / Linux：同时安装 bili 工具箱 + 12 个 Claude skill
+curl -fsSL https://raw.githubusercontent.com/venciallee/bilibili-agent-skill/main/scripts/install.sh | sh -s -- --skills
+
+# 只装 bili 工具箱（skill 如果打算用插件装，跑这行即可）
+curl -fsSL https://raw.githubusercontent.com/venciallee/bilibili-agent-skill/main/scripts/install.sh | sh
 ```
 
-或者作为插件：
+Windows（PowerShell，无需管理员权限）：
+
+```powershell
+# 同时安装 bili.exe + 12 个 Claude skill
+$env:BILI_INSTALL_SKILLS = "1"; irm https://raw.githubusercontent.com/venciallee/bilibili-agent-skill/main/scripts/install.ps1 | iex
+
+# 只装 bili.exe
+irm https://raw.githubusercontent.com/venciallee/bilibili-agent-skill/main/scripts/install.ps1 | iex
+```
+
+不习惯用终端，也可以直接到 [Releases 页面](https://github.com/venciallee/bilibili-agent-skill/releases/latest) 手动下载压缩包解压。
+
+### 方式三：作为 Claude Code 插件，或源码安装
 
 ```
 /plugin marketplace add venciallee/bilibili-agent-skill
 /plugin install bilibili-agent
 ```
 
-只想装在某个项目里：把同样的文件夹复制到项目的 `.claude/skills/`。用 Codex：复制到 `~/.codex/skills/`。完全不用 Claude Code：把任意一个 `SKILL.md` 贴在对话开头，它就会作为一个模式运行——只是没有 `bili` 工具，而 `/bili-script`、`/bili-danmaku`、`/bili-retention` 的大半价值都在工具里。
+已有 Go 1.22+ 的开发者也可以直接从源码装：
+
+```bash
+git clone https://github.com/venciallee/bilibili-agent-skill.git
+cp -r bilibili-agent-skill/skills/bili-* ~/.claude/skills/
+go install github.com/venciallee/bilibili-agent-skill/cmd/bili@latest
+```
+
+只想装在某个项目里：把 `skills/bili-*` 复制到项目的 `.claude/skills/`。用 Codex：在 `install.sh` 后加 `--codex`，或手动复制到 `~/.codex/skills/`。完全不用 Claude Code：把任意一个 `SKILL.md` 贴在对话开头，它就会作为一个模式运行——只是没有 `bili` 工具，而 `/bili-script`、`/bili-danmaku`、`/bili-retention` 的大半价值都在工具里。
 
 然后花十分钟填 [`templates/voice.md`](templates/voice.md)。复制到 `~/.claude/bilibili/voice.md` 填好，或者把三个你自己的视频发给 Claude，说“照这几个帮我写 voice.md”。每个 skill 都会先读它。在这里它比在任何地方都重要，因为你得对着镜头把这些字念出来。
 
@@ -71,7 +101,7 @@ bili formulas                                     # 21 个钩子公式
 
 字幕支持 SRT、WebVTT、whisper JSON 和 B站 BCC 字幕 JSON。每个子命令都有 `--json`。每样输入怎么拿到手，见 [docs/collect.md](docs/collect.md)。
 
-用仓库自带的合成样例试一下：
+用仓库自带的合成样例试一下（完整 5 步演示见 [docs/demo.md](docs/demo.md)）：
 
 ```bash
 cd testdata
@@ -79,6 +109,10 @@ bili danmaku danmaku.xml --transcript transcript.srt --retention retention.csv
 ```
 
 ```
+  反应密度（不含打卡、三连、空降）
+    ▁▂▂▁▂▁▂▃▁▂▁▁▂▁▁▁▂▂▁▁▆▇▂▂▂▅▂▁▁▁▂▂▁▁▁▁▂▁▁▂▂█▂▂▁▂▂▂▂
+    0:00    1:20    2:40    4:00    5:20    6:40    8:00
+
   空降（观众在帮别人跳过）
     16 条在 0:19–0:37 之间发出，叫人空降到 2:39
       → 观众认为大约 0:30–2:39 这一段可以跳过。这里在说：“这里有一个空降，观众在帮别人跳过我的开头。…”
@@ -128,13 +162,15 @@ bili danmaku danmaku.xml --transcript transcript.srt --retention retention.csv
 | 爆款 | 按自己频道中位数的倍数 | 同上，再加收藏 / 投币 / 讨论 / 点赞率相对自己中位数的倍数，判断赢在哪 |
 | 短视频 | `/yt-shorts` | `/bili-clip` 竖屏切片，只切自己的或有授权的 |
 
-## 开发
+## 开发与发版
 
 ```bash
 go vet ./...
 go test ./...
 go build -o bili ./cmd/bili
 ```
+
+推送 `v*` 标签（例如 `git tag v1.0.0 && git push origin v1.0.0`）会触发 [release workflow](.github/workflows/release.yml)，自动交叉编译 macOS / Linux / Windows 六个平台的预编译包、生成 `checksums.txt` 并发布 GitHub Release。
 
 钩子公式只有一份：`skills/bili-script/hooks.json`。skill 读它，二进制通过 `go:embed` 把它编译进去，所以两边永远一致。`internal/formula` 的测试要求每个公式自己的示例必须被归到它自己名下。
 
@@ -151,6 +187,8 @@ internal/retention/  留存曲线分析
 internal/danmaku/    弹幕解析与五信号
 internal/viral/      爆款倍数与互动类型
 skills/              十二个 skill
+scripts/             macOS / Linux / Windows 一键安装脚本（无需装 Go）
+docs/                数据获取指南（collect.md）与 3 分钟演示（demo.md）
 testdata/            合成样例，expected.json 记录了每个信号埋在哪
 ```
 
